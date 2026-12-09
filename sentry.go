@@ -28,7 +28,7 @@ import (
 
 // Install adds Sentry to opts. It wraps the LogHandler and Errors.Report the
 // application already set, so call it after filling opts.
-func Install(opts *laravel.Options) {
+func Install(opts *laravel.Options, options ...Option) {
 	logHandler := opts.LogHandler
 	opts.LogHandler = func(next slog.Handler, env *config.Env) (slog.Handler, error) {
 		if logHandler != nil {
@@ -37,7 +37,7 @@ func Install(opts *laravel.Options) {
 				return nil, err
 			}
 		}
-		return withSentry(next, env)
+		return withSentry(next, env, options)
 	}
 
 	report := opts.Errors.Report
@@ -52,7 +52,7 @@ func Install(opts *laravel.Options) {
 // withSentry initializes the client here rather than in services: Laravel
 // builds the logger before services, and Sentry's slog handler binds to the
 // client that exists when the handler is made.
-func withSentry(next slog.Handler, env *config.Env) (slog.Handler, error) {
+func withSentry(next slog.Handler, env *config.Env, options []Option) (slog.Handler, error) {
 	dsn := env.String("SENTRY_DSN", "")
 	if dsn == "" {
 		return next, nil
@@ -63,12 +63,17 @@ func withSentry(next slog.Handler, env *config.Env) (slog.Handler, error) {
 	transport := sentry.NewHTTPSyncTransport()
 	transport.Timeout = 3 * time.Second
 
-	err := sentry.Init(sentry.ClientOptions{
+	client := sentry.ClientOptions{
 		Dsn:         dsn,
 		Environment: env.String("SENTRY_ENVIRONMENT", env.String("APP_ENV", "production")),
 		Release:     env.String("SENTRY_RELEASE", ""),
 		Transport:   transport,
-	})
+	}
+	for _, option := range options {
+		option(&client)
+	}
+
+	err := sentry.Init(client)
 	if err != nil {
 		return nil, err
 	}

@@ -23,6 +23,20 @@ func Options() laravel.Options {
 - **Issues.** Every server error Laravel reports (a failed request, `r.Report`, `laravel.Report`, a failed command, queued job or scheduled task) becomes an issue with a stack. Each issue is tagged with `request_id`, `route`, `route_name` and the values added to the request context. Client errors (4xx) and client disconnects are never reported; to drop more, use `Errors.Ignore`.
 - **Logs.** Every `error`-level log line goes to Sentry Logs with the request ID, job or task.
 
+## Options
+
+`Install` takes options for the Sentry client:
+
+- `BeforeSend(fn)` runs on every issue before it is sent; return `nil` to drop it.
+- `BeforeSendLog(fn)` does the same for each log line sent to Sentry Logs. Log attributes are sent as logged, so strip customer data here.
+
+```go
+laravelsentry.Install(&opts, laravelsentry.BeforeSendLog(func(l *sentry.Log) *sentry.Log {
+	delete(l.Attributes, "email")
+	return l
+}))
+```
+
 ## Environment
 
 | Variable | Default | |
