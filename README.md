@@ -20,7 +20,7 @@ func Options() laravel.Options {
 
 ## What reaches Sentry
 
-- **Issues.** Every server error Laravel reports (a failed request, `r.Report`, `laravel.Report`, a failed command, queued job or scheduled task) becomes an issue with a stack. Each issue is tagged with `request_id`, `route`, `route_name` and the values added to the request context. Client errors (4xx) and client disconnects are never reported; to drop more, use `Errors.Ignore`.
+- **Issues.** Every server error Laravel reports (a failed request, `r.Report`, `laravel.Report`, a failed command, queued job or scheduled task) becomes an issue with a stack. Each issue is tagged with `request_id`, `route`, `route_name` and the values added to the request context. The stack ends at the code that met the error, without the reporting calls themselves. Client errors (4xx) are never reported, nor is a canceled request whose visitor left, even when code passes that error to `Report`; to drop more, use `Errors.Ignore`.
 - **Logs.** Every `error`-level log line goes to Sentry Logs with the request ID, job or task.
 
 ## Options
