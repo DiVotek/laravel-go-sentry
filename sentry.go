@@ -14,6 +14,7 @@ package laravelsentry
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -87,8 +88,21 @@ func withSentry(next slog.Handler, env *config.Env, options []Option) (slog.Hand
 	return slog.NewMultiHandler(next, web.LogHandler(errorLines)), nil
 }
 
+// visitorLeft reports whether err is only the request ending because its visitor went away. Laravel
+// skips such an error when a handler returns it, but not when code passes it to Report. A route's
+// timeout or a shutdown ends the request with a cause of its own, and those errors are kept.
+func visitorLeft(ctx context.Context, err error) bool {
+	_, isRequest := ctx.(*web.Request)
+
+	return isRequest && errors.Is(err, context.Canceled) && context.Cause(ctx) == context.Canceled
+}
+
 func capture(ctx context.Context, err error) {
+	if visitorLeft(ctx, err) {
+		return
+	}
 	sentry.WithScope(func(scope *sentry.Scope) {
+		scope.AddEventProcessor(trimReporting)
 		if id := web.RequestID(ctx); id != "" {
 			scope.SetTag("request_id", id)
 		}
